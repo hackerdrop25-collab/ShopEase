@@ -31,6 +31,9 @@ const { errorHandler, AppError } = require('./middleware/errorHandler');
 
 const app = express();
 
+// Trust Render / reverse-proxy headers so rate-limit & req.protocol work accurately
+app.set('trust proxy', 1);
+
 // ── 1. Security Headers (Helmet) ─────────────────────────────────────────────
 app.use(
   helmet({
@@ -40,26 +43,39 @@ app.use(
 );
 
 // ── 2. CORS ──────────────────────────────────────────────────────────────────
+const configuredOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
-  process.env.CLIENT_URL,
+  ...configuredOrigins,
+  process.env.RENDER_EXTERNAL_URL,
+  'https://shopease-root.onrender.com',
   'http://localhost:3000',
   'http://localhost:3001',
   'http://localhost:3002',
+  'http://localhost:5000',
   'http://localhost:5173',
   'http://127.0.0.1:3000',
   'http://127.0.0.1:3001',
   'http://127.0.0.1:3002',
+  'http://127.0.0.1:5000',
   'http://127.0.0.1:5173',
 ].filter(Boolean);
 
-app.use(
+app.use((req, res, next) => {
+  const hostOrigin = req.get('host') ? `${req.protocol}://${req.get('host')}` : null;
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (mobile apps, curl, Postman)
-      // In development, also allow any localhost or 127.0.0.1 origin
+      // Allow requests with no origin (mobile apps, curl, Postman),
+      // wildcard CLIENT_URL=*, same-origin requests, Render URLs, or local dev servers.
       if (
         !origin ||
+        configuredOrigins.includes('*') ||
+        (hostOrigin && origin === hostOrigin) ||
         allowedOrigins.includes(origin) ||
+        /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(origin) ||
         (process.env.NODE_ENV === 'development' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
       ) {
         callback(null, true);
@@ -78,8 +94,8 @@ app.use(
       'X-Requested-With',
       'Accept',
     ],
-  })
-);
+  })(req, res, next);
+});
 
 // ── 3. Global Rate Limiter ───────────────────────────────────────────────────
 // Limits each IP (generous in development so dashboard and admin never get blocked)

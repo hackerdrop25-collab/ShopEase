@@ -139,12 +139,24 @@ async function fetchAdminStats() {
 // ── FETCH ALL PRODUCTS ───────────────────────────────────────────────
 async function fetchAdminProducts() {
   try {
-    const res = await fetch(`${API_URL}/products?limit=1000`, {
-      headers: getAdminHeaders(),
-    });
-    const data = await res.json();
+    let raw = [];
+    try {
+      const res = await fetch(`${API_URL}/products?limit=1000`, {
+        headers: getAdminHeaders(),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        raw = (data.success && data.products) ? data.products : (Array.isArray(data) ? data : []);
+      }
+    } catch (e) {
+      console.warn('Admin API fetch products notice:', e.message);
+    }
 
-    const raw = (data.success && data.products) ? data.products : (Array.isArray(data) ? data : []);
+    if (!raw.length) {
+      const fbRes = await fetch('/products.json');
+      if (fbRes.ok) raw = await fbRes.json();
+    }
+
     adminProducts = raw.map(normalizeAdminProduct);
 
     document.getElementById('sidebarProductCount').textContent = adminProducts.length;
@@ -181,7 +193,7 @@ function getAdminFallbackImage(category) {
   const cat = (category || '').toLowerCase();
   if (cat.includes('sport') || cat.includes('fitness')) return 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=500';
   if (cat.includes('book')) return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500';
-  if (cat.includes('kitchen') || cat.includes('home')) return 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500';
+  if (cat.includes('kitchen') || cat.includes('home')) return 'https://images.unsplash.com/photo-1549194455-776d71d75e17?w=500';
   if (cat.includes('fashion') || cat.includes('cloth') || cat.includes('wear')) return 'https://images.unsplash.com/photo-1523381294911-8d3cead13475?w=500';
   if (cat.includes('fruit') || cat.includes('veg') || cat.includes('staple')) return 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?w=500';
   return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500';

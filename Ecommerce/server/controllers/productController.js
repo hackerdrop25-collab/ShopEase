@@ -75,13 +75,23 @@ exports.getAllProducts = async (req, res, next) => {
  */
 exports.getAllProductsAdmin = async (req, res, next) => {
   try {
-    const query = Product.find();
-    query._skipActiveFilter = true;
-    const products = await query.sort({ createdAt: -1 });
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState === 1) {
+      const query = Product.find();
+      query._skipActiveFilter = true;
+      const products = await query.sort({ createdAt: -1 });
+      if (products.length > 0) {
+        return sendResponse(res, 200, 'All products fetched for admin', {
+          count: products.length,
+          products,
+        });
+      }
+    }
 
+    const fallback = require('../all_products.json');
     sendResponse(res, 200, 'All products fetched for admin', {
-      count: products.length,
-      products,
+      count: fallback.length,
+      products: fallback,
     });
   } catch (error) {
     next(error);
@@ -295,13 +305,26 @@ exports.deleteProduct = async (req, res, next) => {
  */
 exports.getProductsByCategory = async (req, res, next) => {
   try {
-    const products = await Product.find({
-      category: req.params.category,
-    }).sort('-createdAt');
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState === 1) {
+      const products = await Product.find({
+        category: req.params.category,
+      }).sort('-createdAt');
+      if (products.length > 0) {
+        return sendResponse(res, 200, 'Products fetched successfully', {
+          count: products.length,
+          products,
+        });
+      }
+    }
 
+    const cat = (req.params.category || '').toLowerCase();
+    const fallback = require('../all_products.json').filter(
+      (p) => (p.category || '').toLowerCase() === cat
+    );
     sendResponse(res, 200, 'Products fetched successfully', {
-      count: products.length,
-      products,
+      count: fallback.length,
+      products: fallback,
     });
   } catch (error) {
     next(error);
@@ -315,9 +338,16 @@ exports.getProductsByCategory = async (req, res, next) => {
  */
 exports.getAdminStats = async (req, res, next) => {
   try {
-    const query = Product.find();
-    query._skipActiveFilter = true;
-    const allProducts = await query.lean();
+    const mongoose = require('mongoose');
+    let allProducts = [];
+    if (mongoose.connection.readyState === 1) {
+      const query = Product.find();
+      query._skipActiveFilter = true;
+      allProducts = await query.lean();
+    }
+    if (!allProducts.length) {
+      allProducts = require('../all_products.json');
+    }
 
     const totalProducts = allProducts.length;
     let totalStockUnits = 0;
@@ -432,14 +462,16 @@ exports.getAdminStats = async (req, res, next) => {
     let realizedRevenue = 0;
     let realizedProfitEst = 0;
     try {
-      const orders = await Order.find().lean();
-      totalOrdersCount = orders.length;
-      orders.forEach((ord) => {
-        const rev = Number(ord.totalPrice || ord.totalAmount || 0);
-        realizedRevenue += rev;
-        // Estimated realized profit using overall margin
-        realizedProfitEst += rev * (overallMargin / 100);
-      });
+      if (mongoose.connection.readyState === 1) {
+        const orders = await Order.find().lean();
+        totalOrdersCount = orders.length;
+        orders.forEach((ord) => {
+          const rev = Number(ord.totalPrice || ord.totalAmount || 0);
+          realizedRevenue += rev;
+          // Estimated realized profit using overall margin
+          realizedProfitEst += rev * (overallMargin / 100);
+        });
+      }
     } catch {
       // Order collection might be empty
     }

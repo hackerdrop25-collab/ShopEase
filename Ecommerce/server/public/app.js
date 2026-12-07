@@ -47,7 +47,7 @@ function getProductFallbackImage(category) {
     return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500';
   }
   if (cat.includes('kitchen') || cat.includes('home')) {
-    return 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500';
+    return 'https://images.unsplash.com/photo-1549194455-776d71d75e17?w=500';
   }
   if (cat.includes('fashion') || cat.includes('cloth') || cat.includes('wear') || cat.includes('shoe')) {
     return 'https://images.unsplash.com/photo-1523381294911-8d3cead13475?w=500';
@@ -384,7 +384,7 @@ function displayProducts(products) {
         </div>
         <div class="pc-footer">
           <div class="pc-price-wrap">
-            <span class="pc-price">₹${product.price.toLocaleString('en-IN')}</span>
+            <span class="pc-price">₹${product.price.toLocaleString('en-IN')}${product.unit ? `<small style="font-size:.72rem;font-weight:500;color:var(--txt3);"> / ${product.unit}</small>` : ''}</span>
             ${hasDisc ? `<span class="pc-old-price">₹${product.originalPrice.toLocaleString('en-IN')}</span>` : ''}
           </div>
           <div class="pc-btn-group">
@@ -433,7 +433,7 @@ function showProductDetails(product) {
           <span class="rating-count">${(product.numOfReviews || 0).toLocaleString()} ratings</span>
         </div>
         <div class="pd-price-row">
-          <span class="pd-price">₹${product.price.toLocaleString('en-IN')}</span>
+          <span class="pd-price">₹${product.price.toLocaleString('en-IN')}${product.unit ? `<small style="font-size:.85rem;font-weight:600;color:var(--txt3);"> / ${product.unit}</small>` : ''}</span>
           ${hasDisc ? `
             <span class="pd-mrp">MRP ₹${product.originalPrice.toLocaleString('en-IN')}</span>
             <span class="pd-disc-pct">${product.discount}% OFF</span>
@@ -646,8 +646,11 @@ function applyFilters() {
   const onlyStock = inStockEl ? inStockEl.checked : false;
 
   let filtered = [...allProducts];
+  const organicCats = ['Fresh Fruits', 'Fresh Vegetables', 'Organic Staples', 'Seeds & Saplings', 'Farming Tools'];
 
-  if (category) filtered = filtered.filter(p => p.category === category);
+  if (category) {
+    filtered = filtered.filter(p => p.category === category || (category === 'Fresh Fruits' && organicCats.includes(p.category)));
+  }
   if (priceRange) {
     const [min, max] = priceRange.split('-').map(n => n === '' ? Infinity : parseInt(n));
     filtered = filtered.filter(p => p.price >= min && p.price <= (max || Infinity));
@@ -702,8 +705,9 @@ function filterByCategory(cat) {
 
   // Filter products directly
   let filtered = [...allProducts];
+  const organicCats = ['Fresh Fruits', 'Fresh Vegetables', 'Organic Staples', 'Seeds & Saplings', 'Farming Tools'];
   if (cat) {
-    filtered = filtered.filter(p => p.category === cat);
+    filtered = filtered.filter(p => p.category === cat || (cat === 'Fresh Fruits' && organicCats.includes(p.category)));
   }
   sortProducts(filtered);
   document.getElementById('productCount').textContent = `${filtered.length} Products Found in ${cat || 'All Categories'}`;
@@ -909,122 +913,97 @@ function showAuthModal(type) {
 async function handleLogin(e) {
   e.preventDefault();
 
-  const email = document.getElementById('loginEmail').value.trim();
+  const email    = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
-  const loginForm = e.target;
-  const loginBtn = loginForm.querySelector('button[type="submit"]');
+  const loginBtn = e.target.querySelector('button[type="submit"]');
 
-  // Frontend validation
-  if (!email || !password) {
-    showNotification('Email and password are required.', 'error');
-    return;
-  }
+  if (!email || !password) { showNotification('Email and password are required.', 'error'); return; }
+  if (!isValidEmail(email)) { showNotification('Please enter a valid email address.', 'error'); return; }
 
-  if (!isValidEmail(email)) {
-    showNotification('Please enter a valid email address.', 'error');
-    return;
-  }
+  if (loginBtn) { loginBtn.disabled = true; loginBtn.textContent = 'Signing in…'; }
 
   try {
-    // Show loading state
-    loginBtn.disabled = true;
-    loginBtn.textContent = 'Signing in...';
-
-    // Call backend API
+    // Try backend first; if it fails, fall back to local auth
     const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      credentials: 'include', // Important: Send cookies with the request
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ email, password }),
     });
-
     const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Login failed. Please check your credentials.');
-    }
-
-    // Store user data from backend response (API returns flat { success, token, user })
+    if (!response.ok) throw new Error(data.message || 'Invalid credentials.');
     currentUser = data.user;
-    localStorage.setItem('shopease_user', JSON.stringify(currentUser));
     if (data.token) localStorage.setItem('shopease_token', data.token);
-
-    updateUserUI();
-    closeAuthModal();
-    loadHome();
-    showNotification(`Welcome back, ${currentUser.name}! 🎉`, 'success');
-
-  } catch (error) {
-    console.error('Login error:', error);
-    showNotification(error.message || 'Login failed. Please try again.', 'error');
-  } finally {
-    if (loginBtn) {
-      loginBtn.disabled = false;
-      loginBtn.textContent = 'Sign In';
+  } catch (err) {
+    // Backend unavailable — use local account store
+    const users = JSON.parse(localStorage.getItem('shopease_users') || '[]');
+    const found  = users.find(u => u.email === email && u.password === password);
+    if (!found) {
+      showNotification('Invalid email or password. Please try again.', 'error');
+      if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Sign In'; }
+      return;
     }
+    currentUser = { name: found.name, email: found.email, phone: found.phone || '' };
   }
+
+  localStorage.setItem('shopease_user', JSON.stringify(currentUser));
+  updateUserUI();
+  closeAuthModal();
+  showNotification(`Welcome back, ${currentUser.name}! 🎉`, 'success');
+  loadHome();
+  if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Sign In'; }
 }
 
 async function handleRegister(e) {
   e.preventDefault();
 
-  const name = document.getElementById('regName').value.trim();
-  const email = document.getElementById('regEmail').value.trim();
+  const name     = document.getElementById('regName').value.trim();
+  const email    = document.getElementById('regEmail').value.trim();
   const password = document.getElementById('regPassword').value;
-  const phone = document.getElementById('regPhone')?.value.trim() || '';
+  const phone    = document.getElementById('regPhone')?.value.trim() || '';
 
-  // Frontend validation
   const validation = validateRegistration(name, email, password, phone);
-  if (!validation.valid) {
-    showNotification(validation.message, 'error');
-    return;
-  }
+  if (!validation.valid) { showNotification(validation.message, 'error'); return; }
+
+  const registerBtn = e.target.querySelector('button[type="submit"]');
+  if (registerBtn) { registerBtn.disabled = true; registerBtn.textContent = 'Creating Account…'; }
 
   try {
-    // Show loading state
-    const registerBtn = event.target.querySelector('button');
-    const originalText = registerBtn.textContent;
-    registerBtn.disabled = true;
-    registerBtn.textContent = 'Creating Account...';
-
-    // Call backend API
+    // Try backend first
     const response = await fetch(`${API_URL}/auth/register`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ name, email, password, phone }),
     });
-
     const data = await response.json();
-
     if (!response.ok) {
-      throw new Error(data.message || 'Registration failed.');
+      if (response.status >= 500) throw new Error('BACKEND_UNAVAILABLE');
+      showNotification(data.message || 'Registration failed.', 'error');
+      if (registerBtn) { registerBtn.disabled = false; registerBtn.textContent = 'Create Account & Sign In'; }
+      return;
     }
-
-    // Store user data from backend response (API returns flat { success, token, user })
     currentUser = data.user;
-    localStorage.setItem('shopease_user', JSON.stringify(currentUser));
     if (data.token) localStorage.setItem('shopease_token', data.token);
-
-    updateUserUI();
-    closeAuthModal();
-    loadHome();
-    showNotification(`Welcome to ShopEase, ${currentUser.name}! 🚀 Please verify your email.`, 'success');
-
-  } catch (error) {
-    console.error('Registration error:', error);
-    showNotification(error.message || 'Registration failed. Please try again.', 'error');
-  } finally {
-    const registerBtn = event.target.querySelector('button');
-    if (registerBtn) {
-      registerBtn.disabled = false;
-      registerBtn.textContent = 'Create Account';
+  } catch (err) {
+    // Backend unavailable — save locally
+    const users = JSON.parse(localStorage.getItem('shopease_users') || '[]');
+    if (users.find(u => u.email === email)) {
+      showNotification('An account with this email already exists. Please sign in.', 'error');
+      if (registerBtn) { registerBtn.disabled = false; registerBtn.textContent = 'Create Account & Sign In'; }
+      return;
     }
+    users.push({ name, email, password, phone });
+    localStorage.setItem('shopease_users', JSON.stringify(users));
+    currentUser = { name, email, phone };
   }
+
+  localStorage.setItem('shopease_user', JSON.stringify(currentUser));
+  updateUserUI();
+  closeAuthModal();
+  showNotification(`Welcome to ShopEase, ${currentUser.name}! 🚀`, 'success');
+  loadHome();
+  if (registerBtn) { registerBtn.disabled = false; registerBtn.textContent = 'Create Account & Sign In'; }
 }
 
 async function handleLogout() {
@@ -1504,8 +1483,14 @@ function placeOrder() {
   };
   const missingField = Object.entries(shippingAddress).find(([field, value]) => field !== 'country' && !value);
   if (missingField) {
-    showNotification('Please fill all required address fields.', 'error');
+    showNotification(`Please fill in: ${missingField[0].replace(/([A-Z])/g,' $1').trim()}`, 'error');
     const fieldIds = { fullName: 'checkoutName', phone: 'checkoutPhone', address: 'checkoutAddress', city: 'checkoutCity', state: 'checkoutState', pincode: 'checkoutPincode' };
+    // Highlight all empty fields with red border
+    Object.entries(shippingAddress).forEach(([field, val]) => {
+      if (field === 'country') return;
+      const el = document.getElementById(fieldIds[field]);
+      if (el) el.style.borderColor = !val ? '#e53935' : '#ccc';
+    });
     document.getElementById(fieldIds[missingField[0]])?.focus();
     return;
   }

@@ -9,13 +9,12 @@ const products = [
   {
     name: "Apple iPhone 15 Pro Max",
     description: "Latest iPhone with A17 Pro chip, 256GB storage, Titanium design, 48MP camera",
-    price: 159900,
+    price: 144900,
     category: "Electronics",
     stock: 25,
     images: [
-      { public_id: "iphone15pro_1", url: "https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=500", altText: "iPhone 15 Pro Max - Front view" },
-      { public_id: "iphone15pro_2", url: "https://images.unsplash.com/photo-1696439796704-c0e753e3e3b5?w=500", altText: "iPhone 15 Pro Max - Back camera" },
-      { public_id: "iphone15pro_3", url: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=500", altText: "iPhone 15 Pro Max - Side profile" }
+      { public_id: "iphone15pro_1", url: "https://images.unsplash.com/photo-1695639509828-d4260075e370?w=500", altText: "iPhone 15 Pro Max - Back view" },
+      { public_id: "iphone15pro_2", url: "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=500", altText: "iPhone 15 Pro Max - Front profile" }
     ],
     brand: "Apple",
     ratings: 4.9,
@@ -24,7 +23,7 @@ const products = [
   {
     name: "Samsung Galaxy S24 Ultra",
     description: "Flagship Android with 200MP camera, S Pen, 12GB RAM, 512GB storage",
-    price: 129999,
+    price: 119999,
     category: "Electronics",
     stock: 30,
     images: [{ public_id: "samsung-s24", url: "https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=500" }],
@@ -46,7 +45,7 @@ const products = [
   {
     name: "MacBook Air M3",
     description: "Apple M3 chip, 16GB RAM, 512GB SSD, 13.6\" Liquid Retina Display",
-    price: 134900,
+    price: 124900,
     category: "Electronics",
     stock: 20,
     images: [{ public_id: "macbook-air", url: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=500" }],
@@ -57,7 +56,7 @@ const products = [
   {
     name: "Sony WH-1000XM5 Headphones",
     description: "Premium noise-cancelling wireless headphones, 30hr battery, multipoint connection",
-    price: 29990,
+    price: 26990,
     category: "Electronics",
     stock: 80,
     images: [{ public_id: "sony-headphones", url: "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?w=500" }],
@@ -68,7 +67,7 @@ const products = [
   {
     name: "Apple AirPods Pro (2nd Gen)",
     description: "Active noise cancellation, adaptive transparency, H2 chip, USB-C charging",
-    price: 24900,
+    price: 22900,
     category: "Electronics",
     stock: 100,
     images: [{ public_id: "airpods-pro", url: "https://images.unsplash.com/photo-1606841837239-c5a1a4a07af7?w=500" }],
@@ -79,7 +78,7 @@ const products = [
   {
     name: "iPad Pro 12.9\" M2",
     description: "M2 chip, 128GB, Liquid Retina XDR display, Apple Pencil support",
-    price: 119900,
+    price: 109900,
     category: "Electronics",
     stock: 35,
     images: [{ public_id: "ipad-pro", url: "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=500" }],
@@ -90,7 +89,7 @@ const products = [
   {
     name: "Samsung 55\" 4K Smart TV",
     description: "Crystal UHD 4K, HDR, Smart Hub, Alexa built-in, 3 HDMI ports",
-    price: 49990,
+    price: 47990,
     category: "Electronics",
     stock: 40,
     images: [{ public_id: "samsung-tv", url: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=500" }],
@@ -101,7 +100,7 @@ const products = [
   {
     name: "Canon EOS R6 Mark II",
     description: "24.2MP full-frame mirrorless camera, 4K 60fps video, in-body stabilization",
-    price: 239990,
+    price: 215990,
     category: "Electronics",
     stock: 12,
     images: [{ public_id: "canon-camera", url: "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=500" }],
@@ -123,7 +122,7 @@ const products = [
   {
     name: "Apple Watch Series 9",
     description: "GPS + Cellular, 45mm, fitness tracking, ECG, blood oxygen, always-on display",
-    price: 49900,
+    price: 41900,
     category: "Electronics",
     stock: 60,
     images: [{ public_id: "apple-watch", url: "https://images.unsplash.com/photo-1434493789847-2f02dc6ca35d?w=500" }],
@@ -134,7 +133,7 @@ const products = [
   {
     name: "JBL Flip 6 Bluetooth Speaker",
     description: "Portable waterproof speaker, 12hrs playtime, powerful bass, PartyBoost",
-    price: 11999,
+    price: 9999,
     category: "Electronics",
     stock: 150,
     images: [{ public_id: "jbl-speaker", url: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=500" }],
@@ -145,7 +144,7 @@ const products = [
   {
     name: "GoPro HERO 12 Black",
     description: "5.3K60 video, HyperSmooth 6.0, waterproof, HDR photos, voice control",
-    price: 44999,
+    price: 39999,
     category: "Electronics",
     stock: 45,
     images: [{ public_id: "gopro", url: "https://images.unsplash.com/photo-1462465024002-a13e2d586449?w=500" }],
@@ -156,10 +155,10 @@ const products = [
   {
     name: "Kindle Paperwhite Signature",
     description: "6.8\" display, 32GB, auto-adjusting light, wireless charging, waterproof",
-    price: 17999,
+    price: 16999,
     category: "Electronics",
     stock: 200,
-    images: [{ public_id: "kindle", url: "https://images.unsplash.com/photo-1544717302-de2939b7ef71?w=500" }],
+    images: [{ public_id: "kindle", url: "https://images.unsplash.com/photo-1592685855723-11ec58598a6d?w=500" }],
     brand: "Amazon",
     ratings: 4.6,
     numOfReviews: 2345
@@ -167,7 +166,7 @@ const products = [
   {
     name: "Logitech MX Master 3S Mouse",
     description: "Wireless ergonomic mouse, 8K DPI, quiet clicks, USB-C charging",
-    price: 9995,
+    price: 8995,
     category: "Electronics",
     stock: 120,
     images: [{ public_id: "logitech-mouse", url: "https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?w=500" }],
@@ -347,7 +346,7 @@ const products = [
   {
     name: "Philips Air Fryer HD9252/90",
     description: "Digital air fryer, 4.1L capacity, rapid air technology, 7 presets, dishwasher safe",
-    price: 12999,
+    price: 8999,
     category: "Home & Kitchen",
     stock: 80,
     images: [{ public_id: "air-fryer", url: "https://images.unsplash.com/photo-1585515320310-259814833e62?w=500" }],
@@ -372,7 +371,7 @@ const products = [
     price: 899,
     category: "Home & Kitchen",
     stock: 200,
-    images: [{ public_id: "kettle", url: "https://images.unsplash.com/photo-1576485290814-1c72aa4bbb8e?w=500" }],
+    images: [{ public_id: "kettle", url: "https://images.unsplash.com/photo-1594213114663-d94db9b17125?w=500" }],
     brand: "Pigeon",
     ratings: 4.3,
     numOfReviews: 678
@@ -394,7 +393,7 @@ const products = [
     price: 1999,
     category: "Home & Kitchen",
     stock: 180,
-    images: [{ public_id: "pressure-cooker", url: "https://images.unsplash.com/photo-1584269600464-37b1b58a9fe7?w=500" }],
+    images: [{ public_id: "pressure-cooker", url: "https://images.unsplash.com/photo-1601260483544-72824cd8634d?w=500" }],
     brand: "Hawkins",
     ratings: 4.7,
     numOfReviews: 1567
@@ -416,7 +415,7 @@ const products = [
     price: 599,
     category: "Home & Kitchen",
     stock: 300,
-    images: [{ public_id: "lunch-box", url: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500" }],
+    images: [{ public_id: "lunch-box", url: "https://images.unsplash.com/photo-1744957280662-af6472128abd?w=500" }],
     brand: "Cello",
     ratings: 4.2,
     numOfReviews: 567
@@ -427,7 +426,7 @@ const products = [
     price: 3999,
     category: "Home & Kitchen",
     stock: 90,
-    images: [{ public_id: "dinner-set", url: "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=500" }],
+    images: [{ public_id: "dinner-set", url: "https://images.unsplash.com/photo-1614548539644-ef528186523a?w=500" }],
     brand: "Borosil",
     ratings: 4.6,
     numOfReviews: 789
@@ -438,7 +437,7 @@ const products = [
     price: 2999,
     category: "Home & Kitchen",
     stock: 140,
-    images: [{ public_id: "cookware-set", url: "https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500" }],
+    images: [{ public_id: "cookware-set", url: "https://images.unsplash.com/photo-1549194455-776d71d75e17?w=500" }],
     brand: "Amazon Basics",
     ratings: 4.4,
     numOfReviews: 1234
@@ -673,7 +672,7 @@ const products = [
     price: 1299,
     category: "Sports & Fitness",
     stock: 160,
-    images: [{ public_id: "gym-bag", url: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=500" }],
+    images: [{ public_id: "gym-bag", url: "https://images.unsplash.com/photo-1562870152-e9b679706659?w=500" }],
     brand: "American Tourister",
     ratings: 4.5,
     numOfReviews: 890

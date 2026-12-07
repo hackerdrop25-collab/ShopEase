@@ -47,7 +47,7 @@ function getProductFallbackImage(category) {
     return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500';
   }
   if (cat.includes('kitchen') || cat.includes('home')) {
-    return 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?w=500';
+    return 'https://images.unsplash.com/photo-1549194455-776d71d75e17?w=500';
   }
   if (cat.includes('fashion') || cat.includes('cloth') || cat.includes('wear') || cat.includes('shoe')) {
     return 'https://images.unsplash.com/photo-1523381294911-8d3cead13475?w=500';
@@ -384,7 +384,7 @@ function displayProducts(products) {
         </div>
         <div class="pc-footer">
           <div class="pc-price-wrap">
-            <span class="pc-price">₹${product.price.toLocaleString('en-IN')}</span>
+            <span class="pc-price">₹${product.price.toLocaleString('en-IN')}${product.unit ? `<small style="font-size:.72rem;font-weight:500;color:var(--txt3);"> / ${product.unit}</small>` : ''}</span>
             ${hasDisc ? `<span class="pc-old-price">₹${product.originalPrice.toLocaleString('en-IN')}</span>` : ''}
           </div>
           <div class="pc-btn-group">
@@ -433,7 +433,7 @@ function showProductDetails(product) {
           <span class="rating-count">${(product.numOfReviews || 0).toLocaleString()} ratings</span>
         </div>
         <div class="pd-price-row">
-          <span class="pd-price">₹${product.price.toLocaleString('en-IN')}</span>
+          <span class="pd-price">₹${product.price.toLocaleString('en-IN')}${product.unit ? `<small style="font-size:.85rem;font-weight:600;color:var(--txt3);"> / ${product.unit}</small>` : ''}</span>
           ${hasDisc ? `
             <span class="pd-mrp">MRP ₹${product.originalPrice.toLocaleString('en-IN')}</span>
             <span class="pd-disc-pct">${product.discount}% OFF</span>
@@ -646,8 +646,11 @@ function applyFilters() {
   const onlyStock = inStockEl ? inStockEl.checked : false;
 
   let filtered = [...allProducts];
+  const organicCats = ['Fresh Fruits', 'Fresh Vegetables', 'Organic Staples', 'Seeds & Saplings', 'Farming Tools'];
 
-  if (category) filtered = filtered.filter(p => p.category === category);
+  if (category) {
+    filtered = filtered.filter(p => p.category === category || (category === 'Fresh Fruits' && organicCats.includes(p.category)));
+  }
   if (priceRange) {
     const [min, max] = priceRange.split('-').map(n => n === '' ? Infinity : parseInt(n));
     filtered = filtered.filter(p => p.price >= min && p.price <= (max || Infinity));
@@ -702,8 +705,9 @@ function filterByCategory(cat) {
 
   // Filter products directly
   let filtered = [...allProducts];
+  const organicCats = ['Fresh Fruits', 'Fresh Vegetables', 'Organic Staples', 'Seeds & Saplings', 'Farming Tools'];
   if (cat) {
-    filtered = filtered.filter(p => p.category === cat);
+    filtered = filtered.filter(p => p.category === cat || (cat === 'Fresh Fruits' && organicCats.includes(p.category)));
   }
   sortProducts(filtered);
   document.getElementById('productCount').textContent = `${filtered.length} Products Found in ${cat || 'All Categories'}`;
@@ -973,7 +977,12 @@ async function handleRegister(e) {
       body: JSON.stringify({ name, email, password, phone }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Registration failed.');
+    if (!response.ok) {
+      if (response.status >= 500) throw new Error('BACKEND_UNAVAILABLE');
+      showNotification(data.message || 'Registration failed.', 'error');
+      if (registerBtn) { registerBtn.disabled = false; registerBtn.textContent = 'Create Account & Sign In'; }
+      return;
+    }
     currentUser = data.user;
     if (data.token) localStorage.setItem('shopease_token', data.token);
   } catch (err) {
