@@ -3,10 +3,27 @@
  * Handles all product-related operations & Admin management
  */
 
+const fs = require('fs');
+const path = require('path');
 const Product = require('../models/Product');
 const Order = require('../models/Order');
 const { sendResponse } = require('../utils/sendResponse');
 const ApiFeatures = require('../utils/apiFeatures');
+
+const ALL_PRODUCTS_PATH = path.join(__dirname, '../all_products.json');
+const PUBLIC_PRODUCTS_PATH = path.join(__dirname, '../public/products.json');
+
+function readStaticCatalog() {
+  return JSON.parse(fs.readFileSync(ALL_PRODUCTS_PATH, 'utf8'));
+}
+
+function saveStaticCatalog(products) {
+  const json = JSON.stringify(products, null, 2);
+  fs.writeFileSync(ALL_PRODUCTS_PATH, json);
+  if (fs.existsSync(path.dirname(PUBLIC_PRODUCTS_PATH))) {
+    fs.writeFileSync(PUBLIC_PRODUCTS_PATH, json);
+  }
+}
 
 /**
  * Get all products with search, filter, pagination
@@ -178,6 +195,25 @@ exports.createProduct = async (req, res, next) => {
       payload.createdBy = req.user._id || req.user.id;
     }
 
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      const catalog = readStaticCatalog();
+      const newProduct = {
+        _id: Date.now().toString(16).padStart(24, '0'),
+        ...payload,
+        ratings: payload.ratings || 4.7,
+        numOfReviews: payload.numOfReviews || 0,
+        discount: payload.comparePrice > payload.price
+          ? Math.round(((payload.comparePrice - payload.price) / payload.comparePrice) * 100)
+          : 0,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      };
+      catalog.unshift(newProduct);
+      saveStaticCatalog(catalog);
+      return sendResponse(res, 201, 'Product created successfully', { product: newProduct });
+    }
+
     const product = await Product.create(payload);
 
     sendResponse(res, 201, 'Product created successfully', { product });
@@ -217,6 +253,22 @@ exports.updateProduct = async (req, res, next) => {
       });
     }
 
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      const catalog = readStaticCatalog();
+      const idx = catalog.findIndex((p) => String(p._id) === String(req.params.id));
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: 'Product not found' });
+      }
+      if (stock !== undefined) {
+        catalog[idx].stock = Math.max(0, Number(stock));
+      } else if (delta !== undefined) {
+        catalog[idx].stock = Math.max(0, (Number(catalog[idx].stock) || 0) + Number(delta));
+      }
+      saveStaticCatalog(catalog);
+      return sendResponse(res, 200, `Stock updated to ${catalog[idx].stock} units`, { product: catalog[idx] });
+    }
+
     const query = Product.findById(req.params.id);
     query._skipActiveFilter = true;
     let product = await query;
@@ -247,6 +299,22 @@ exports.updateProduct = async (req, res, next) => {
 exports.updateStock = async (req, res, next) => {
   try {
     const { stock, delta } = req.body;
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      const catalog = readStaticCatalog();
+      const idx = catalog.findIndex((p) => String(p._id) === String(req.params.id));
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: 'Product not found' });
+      }
+      if (stock !== undefined) {
+        catalog[idx].stock = Math.max(0, Number(stock));
+      } else if (delta !== undefined) {
+        catalog[idx].stock = Math.max(0, (Number(catalog[idx].stock) || 0) + Number(delta));
+      }
+      saveStaticCatalog(catalog);
+      return sendResponse(res, 200, `Stock updated to ${catalog[idx].stock} units`, { product: catalog[idx] });
+    }
+
     const query = Product.findById(req.params.id);
     query._skipActiveFilter = true;
     const product = await query;
@@ -279,6 +347,18 @@ exports.updateStock = async (req, res, next) => {
  */
 exports.deleteProduct = async (req, res, next) => {
   try {
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      const catalog = readStaticCatalog();
+      const idx = catalog.findIndex((p) => String(p._id) === String(req.params.id));
+      if (idx === -1) {
+        return res.status(404).json({ success: false, message: 'Product not found' });
+      }
+      catalog.splice(idx, 1);
+      saveStaticCatalog(catalog);
+      return sendResponse(res, 200, 'Product deleted successfully', { id: req.params.id });
+    }
+
     const query = Product.findById(req.params.id);
     query._skipActiveFilter = true;
     const product = await query;

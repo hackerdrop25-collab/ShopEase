@@ -137,8 +137,11 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' })); // parse URL-enc
 app.use(cookieParser());                             // parse Cookie header
 
 app.use('/api', (req, res, next) => {
-  // Allow products catalog, health, and read-only routes to serve data even if DB is reconnecting
-  if (req.method === 'GET' && (req.path.startsWith('/products') || req.path === '/health' || req.path === '/categories')) {
+  // Allow products catalog (including admin CRUD fallback), health, and categories even if DB is reconnecting
+  if (
+    req.path.startsWith('/products') ||
+    (req.method === 'GET' && (req.path === '/health' || req.path === '/categories'))
+  ) {
     return next();
   }
   if (mongoose.connection.readyState !== 1) {
