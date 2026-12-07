@@ -783,9 +783,13 @@ function setupSearchEnter() {
 function updateUserUI() {
   const subEl = document.getElementById('userAccountSub');
   const mainEl = document.getElementById('userAccountMain');
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  document.querySelectorAll('.admin-only-link').forEach(el => {
+    el.style.display = isAdmin ? 'inline-flex' : 'none';
+  });
   if (!subEl || !mainEl) return;
   if (currentUser) {
-    subEl.textContent = 'Account';
+    subEl.textContent = isAdmin ? 'Admin' : 'Account';
     mainEl.innerHTML = `Hi, ${currentUser.name || 'User'} <i class="fas fa-chevron-down" style="font-size:.7rem;"></i>`;
   } else {
     subEl.textContent = 'Welcome';
@@ -895,9 +899,10 @@ function showAuthModal(type) {
         <p style="color:#888;font-size:.88rem;">${currentUser ? currentUser.email : ''}</p>
       </div>
       <div style="display:flex;flex-direction:column;gap:12px;">
+        ${currentUser && currentUser.role === 'admin' ? `
         <a href="admin.html" style="width:100%;padding:12px;background:linear-gradient(135deg,#06b6d4,#6366f1);color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:8px;">
           <i class="fas fa-crown"></i> Open Admin Panel
-        </a>
+        </a>` : ''}
         <button onclick="closeAuthModal(); loadHome();" style="width:100%;padding:12px;background:#2874f0;color:#fff;border:none;border-radius:8px;font-size:.95rem;font-weight:700;cursor:pointer;font-family:inherit;">
           <i class="fas fa-home" style="margin-right:8px;"></i> Go to Home Page
         </button>

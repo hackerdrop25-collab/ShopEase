@@ -18,11 +18,7 @@ let cachedInventoryCost = 0;
 // ── AUTHENTICATION HEADERS ───────────────────────────────────────────
 function getAdminHeaders() {
   const token = localStorage.getItem('shopease_token');
-  const headers = {
-    'Content-Type': 'application/json',
-    'x-admin-auth': 'shopease-admin-pass',
-    'x-admin-bypass': 'true',
-  };
+  const headers = { 'Content-Type': 'application/json' };
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
@@ -31,39 +27,50 @@ function getAdminHeaders() {
 
 // ── INITIALIZATION ───────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', async () => {
-  await checkAdminAuth();
+  const allowed = await checkAdminAuth();
+  if (!allowed) return;
   await loadAllData();
 });
 
 async function checkAdminAuth() {
-  let token = localStorage.getItem('shopease_token');
+  const token = localStorage.getItem('shopease_token');
   let user = JSON.parse(localStorage.getItem('shopease_user') || 'null');
 
-  // Auto-authenticate with default admin if no valid token exists
   if (!token || !user || user.role !== 'admin') {
-    try {
-      const res = await fetch(`${API_URL}/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'admin@shopease.com', password: 'Admin@123' }),
-      });
-      const data = await res.json();
-      if (data.token) {
-        localStorage.setItem('shopease_token', data.token);
-        localStorage.setItem('shopease_user', JSON.stringify(data.user));
-        user = data.user;
-      }
-    } catch (err) {
-      console.warn('Auto admin login notice:', err.message);
-    }
+    window.location.replace('/');
+    return false;
   }
 
-  if (user) {
-    document.getElementById('adminUserName').textContent = user.name || 'Admin ShopEase';
-    if (user.avatar?.url) {
-      document.getElementById('adminAvatarImg').src = user.avatar.url;
+  // Verify role with backend when online
+  try {
+    const res = await fetch(`${API_URL}/auth/profile`, {
+      headers: getAdminHeaders(),
+      credentials: 'include',
+    });
+    if (res.status === 401 || res.status === 403) {
+      window.location.replace('/');
+      return false;
     }
+    if (res.ok) {
+      const data = await res.json();
+      if (data.user) {
+        user = data.user;
+        localStorage.setItem('shopease_user', JSON.stringify(user));
+        if (user.role !== 'admin') {
+          window.location.replace('/');
+          return false;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Admin profile verify notice:', err.message);
   }
+
+  document.getElementById('adminUserName').textContent = user.name || 'Admin';
+  if (user.avatar?.url) {
+    document.getElementById('adminAvatarImg').src = user.avatar.url;
+  }
+  return true;
 }
 
 // ── TAB SWITCHING ────────────────────────────────────────────────────
