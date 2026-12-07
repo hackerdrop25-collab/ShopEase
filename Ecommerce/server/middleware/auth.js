@@ -43,16 +43,6 @@ const protect = catchAsync(async (req, res, next) => {
     token = req.cookies.token;
   }
 
-  // 3. Fallback for admin panel direct header (works even when DB is offline)
-  const isAdminBypass =
-    req.headers['x-admin-auth'] === 'shopease-admin-pass' ||
-    (process.env.NODE_ENV === 'development' && req.headers['x-admin-bypass'] === 'true');
-  const mongoose = require('mongoose');
-  if (isAdminBypass && (!token || mongoose.connection.readyState !== 1)) {
-    req.user = { _id: '6ab4b70fa628eb3d343c5b49', role: 'admin', name: 'ShopEase Admin', email: 'admin@shopease.com' };
-    return next();
-  }
-
   if (!token) {
     return next(
       new AppError('You are not logged in. Please log in to get access.', 401)
@@ -68,7 +58,22 @@ const protect = catchAsync(async (req, res, next) => {
     return next(err);
   }
 
-  // 4. Check if user still exists (e.g., deleted after token was issued)
+  const adminEmail = (process.env.ADMIN_EMAIL || 'naveenpalani1712@gmail.com').trim().toLowerCase();
+  const resolveRole = (email) =>
+    String(email || '').trim().toLowerCase() === adminEmail ? 'admin' : 'user';
+
+  // 4. Check if user still exists in DB (when DB is connected)
+  const mongoose = require('mongoose');
+  if (mongoose.connection.readyState !== 1) {
+    req.user = {
+      _id: decoded.id,
+      id: decoded.id,
+      email: decoded.email || '',
+      role: resolveRole(decoded.email),
+    };
+    return next();
+  }
+
   const UserModel = getUserModel();
   const currentUser = await UserModel.findById(decoded.id).select('-password');
 
@@ -91,7 +96,8 @@ const protect = catchAsync(async (req, res, next) => {
     );
   }
 
-  // 6. Attach user to request
+  // 6. Enforce single-admin RBAC & attach user to request
+  currentUser.role = resolveRole(currentUser.email);
   req.user = currentUser;
   next();
 });

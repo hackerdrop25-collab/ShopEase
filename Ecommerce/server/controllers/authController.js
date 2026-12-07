@@ -28,6 +28,9 @@ const Wishlist                 = require('../models/Wishlist');
 // Helper: Build frontend URL (used in email links)
 // ─────────────────────────────────────────────────────────────────────────────
 const clientUrl = () => process.env.CLIENT_URL || 'http://localhost:3000';
+const getAdminEmail = () => (process.env.ADMIN_EMAIL || 'naveenpalani1712@gmail.com').trim().toLowerCase();
+const resolveRoleForEmail = (email) =>
+  String(email || '').trim().toLowerCase() === getAdminEmail() ? 'admin' : 'user';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // @desc    Register a new user
@@ -43,8 +46,9 @@ exports.register = catchAsync(async (req, res, next) => {
     return next(new AppError('An account with this email already exists.', 409));
   }
 
-  // Create user (password is hashed by the pre-save hook)
-  const user = await User.create({ name, email, password, phone });
+  // Create user — role is strictly derived from ADMIN_EMAIL, never from req.body
+  const role = resolveRoleForEmail(email);
+  const user = await User.create({ name, email, password, phone, role });
 
   // Create empty Cart + Wishlist for the new user
   await Promise.all([
@@ -99,6 +103,13 @@ exports.login = catchAsync(async (req, res, next) => {
   if (!user || !(await user.comparePassword(password))) {
     // Use a generic message to prevent email enumeration
     return next(new AppError('Invalid email or password.', 401));
+  }
+
+  // Enforce single-admin RBAC on every login
+  const expectedRole = resolveRoleForEmail(user.email);
+  if (user.role !== expectedRole) {
+    user.role = expectedRole;
+    await user.save({ validateBeforeSave: false });
   }
 
   createSendToken(user, 200, res, 'Logged in successfully.');
