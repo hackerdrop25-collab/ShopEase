@@ -130,12 +130,49 @@ function hideLoaderAndPromptAuth() {
   }
 }
 
+async function syncAuthSession() {
+  const token = localStorage.getItem('shopease_token');
+  if (currentUser && !token) {
+    // Clear legacy offline session that lacks a verified backend JWT & role
+    currentUser = null;
+    localStorage.removeItem('shopease_user');
+    updateUserUI();
+    return;
+  }
+  if (!token) return;
+  try {
+    const res = await fetch(`${API_URL}/auth/profile`, {
+      headers: getAuthHeaders(),
+      credentials: 'include',
+    });
+    if (res.status === 401) {
+      currentUser = null;
+      localStorage.removeItem('shopease_user');
+      localStorage.removeItem('shopease_token');
+      updateUserUI();
+      return;
+    }
+    if (res.ok) {
+      const data = await res.json();
+      if (data.user) {
+        currentUser = data.user;
+        localStorage.setItem('shopease_user', JSON.stringify(currentUser));
+        updateUserUI();
+      }
+    }
+  } catch (err) {
+    console.warn('Auth session sync notice:', err.message);
+  }
+}
+
 function initApp() {
   setTimeout(hideLoaderAndPromptAuth, 1000);
 
   const safeInit = (fn, name) => {
     try { fn(); } catch (err) { console.warn(`Error during ${name}:`, err); }
   };
+
+  safeInit(syncAuthSession, 'syncAuthSession');
 
   safeInit(initAmbientBg, 'initAmbientBg');
   safeInit(initTheme, 'initTheme');
@@ -928,27 +965,58 @@ async function handleLogin(e) {
   if (loginBtn) { loginBtn.disabled = true; loginBtn.textContent = 'Signing in…'; }
 
   try {
-    // Try backend first; if it fails, fall back to local auth
     const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ email, password }),
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Invalid credentials.');
-    currentUser = data.user;
-    if (data.token) localStorage.setItem('shopease_token', data.token);
-  } catch (err) {
-    // Backend unavailable — use local account store
-    const users = JSON.parse(localStorage.getItem('shopease_users') || '[]');
-    const found  = users.find(u => u.email === email && u.password === password);
-    if (!found) {
-      showNotification('Invalid email or password. Please try again.', 'error');
+    let data = await response.json();
+
+    // Migrate legacy offline account from localStorage to backend to obtain JWT & RBAC role
+    if (!response.ok && response.status === 401) {
+      const legacyUsers = JSON.parse(localStorage.getItem('shopease_users') || '[]');
+      const legacyMatch = legacyUsers.find(
+        u => (u.email || '').toLowerCase() === email.toLowerCase() && u.password === password
+      );
+      if (legacyMatch) {
+        const regRes = await fetch(`${API_URL}/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name: legacyMatch.name || email.split('@')[0],
+            email: legacyMatch.email,
+            password: legacyMatch.password,
+            phone: legacyMatch.phone || undefined,
+          }),
+        });
+        const regData = await regRes.json();
+        if (regRes.ok && regData.user) {
+          data = regData;
+        } else {
+          showNotification(data.message || 'Invalid email or password.', 'error');
+          if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Sign In'; }
+          return;
+        }
+      } else {
+        showNotification(data.message || 'Invalid email or password.', 'error');
+        if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Sign In'; }
+        return;
+      }
+    } else if (!response.ok) {
+      if (response.status >= 500) throw new Error('BACKEND_UNAVAILABLE');
+      showNotification(data.message || 'Invalid email or password.', 'error');
       if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Sign In'; }
       return;
     }
-    currentUser = { name: found.name, email: found.email, phone: found.phone || '' };
+
+    currentUser = data.user;
+    if (data.token) localStorage.setItem('shopease_token', data.token);
+  } catch (err) {
+    showNotification('Unable to sign in right now. Please check your connection and try again.', 'error');
+    if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Sign In'; }
+    return;
   }
 
   localStorage.setItem('shopease_user', JSON.stringify(currentUser));
@@ -979,7 +1047,7 @@ async function handleRegister(e) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ name, email, password, phone }),
+      body: JSON.stringify({ name, email, password, phone: phone || undefined }),
     });
     const data = await response.json();
     if (!response.ok) {
@@ -991,16 +1059,9 @@ async function handleRegister(e) {
     currentUser = data.user;
     if (data.token) localStorage.setItem('shopease_token', data.token);
   } catch (err) {
-    // Backend unavailable — save locally
-    const users = JSON.parse(localStorage.getItem('shopease_users') || '[]');
-    if (users.find(u => u.email === email)) {
-      showNotification('An account with this email already exists. Please sign in.', 'error');
-      if (registerBtn) { registerBtn.disabled = false; registerBtn.textContent = 'Create Account & Sign In'; }
-      return;
-    }
-    users.push({ name, email, password, phone });
-    localStorage.setItem('shopease_users', JSON.stringify(users));
-    currentUser = { name, email, phone };
+    showNotification('Unable to create account right now. Please check your connection and try again.', 'error');
+    if (registerBtn) { registerBtn.disabled = false; registerBtn.textContent = 'Create Account & Sign In'; }
+    return;
   }
 
   localStorage.setItem('shopease_user', JSON.stringify(currentUser));

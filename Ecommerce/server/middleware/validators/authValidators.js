@@ -29,7 +29,7 @@ exports.registerRules = [
     .withMessage('Password must contain at least one uppercase letter, one lowercase letter, and one number.'),
 
   body('phone')
-    .optional()
+    .optional({ values: 'falsy' })
     .trim()
     .matches(/^[6-9]\d{9}$/).withMessage('Please provide a valid 10-digit Indian mobile number.'),
 ];
@@ -118,7 +118,7 @@ exports.updateProfileRules = [
     .isLength({ min: 2, max: 50 }).withMessage('Name must be between 2 and 50 characters.'),
 
   body('phone')
-    .optional()
+    .optional({ values: 'falsy' })
     .trim()
     .matches(/^[6-9]\d{9}$/).withMessage('Please provide a valid 10-digit Indian mobile number.'),
 

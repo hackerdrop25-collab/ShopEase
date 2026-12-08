@@ -13,10 +13,15 @@ const jwt = require('jsonwebtoken');
  * @param {string|ObjectId} userId - MongoDB user _id
  * @returns {string} Signed JWT
  */
-const signToken = (userId) =>
-  jwt.sign({ id: userId }, process.env.JWT_SECRET, {
+const signToken = (userOrId) => {
+  const payload =
+    userOrId && typeof userOrId === 'object' && userOrId._id
+      ? { id: userOrId._id, email: userOrId.email, role: userOrId.role }
+      : { id: userOrId };
+  return jwt.sign(payload, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRE || '7d',
   });
+};
 
 /**
  * Creates a signed JWT, sets it as an httpOnly cookie on the response,
@@ -29,7 +34,7 @@ const signToken = (userId) =>
  * @param {Object}   [extraData={}] - Additional fields to merge into the response body
  */
 const createSendToken = (user, statusCode, res, message, extraData = {}) => {
-  const token = signToken(user._id);
+  const token = signToken(user);
 
   // Cookie options
   const cookieOptions = {

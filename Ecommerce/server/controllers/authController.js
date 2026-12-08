@@ -16,6 +16,10 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const bcrypt = require('bcryptjs');
+const mongoose = require('mongoose');
 const { catchAsync, AppError } = require('../middleware/errorHandler');
 const { createSendToken }      = require('../utils/jwtToken');
 const { sendEmail }            = require('../utils/sendEmail');
@@ -23,6 +27,21 @@ const { sendResponse }         = require('../utils/sendResponse');
 const User                     = require('../models/User');
 const Cart                     = require('../models/Cart');
 const Wishlist                 = require('../models/Wishlist');
+
+const ALL_USERS_PATH = path.join(__dirname, '../all_users.json');
+
+function readOfflineUsers() {
+  try {
+    if (!fs.existsSync(ALL_USERS_PATH)) return [];
+    return JSON.parse(fs.readFileSync(ALL_USERS_PATH, 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+function saveOfflineUsers(users) {
+  fs.writeFileSync(ALL_USERS_PATH, JSON.stringify(users, null, 2));
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: Build frontend URL (used in email links)
@@ -39,16 +58,39 @@ const resolveRoleForEmail = (email) =>
 // ─────────────────────────────────────────────────────────────────────────────
 exports.register = catchAsync(async (req, res, next) => {
   const { name, email, password, phone } = req.body;
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const role = resolveRoleForEmail(normalizedEmail);
+
+  // Offline / fallback user registration when MongoDB is unavailable
+  if (mongoose.connection.readyState !== 1) {
+    const users = readOfflineUsers();
+    if (users.find((u) => u.email.toLowerCase() === normalizedEmail)) {
+      return next(new AppError('An account with this email already exists.', 409));
+    }
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const offlineUser = {
+      _id: Date.now().toString(16).padStart(24, '0'),
+      name: String(name || '').trim(),
+      email: normalizedEmail,
+      phone: phone ? String(phone).trim() : '',
+      password: hashedPassword,
+      role,
+      isVerified: true,
+      createdAt: new Date().toISOString(),
+    };
+    users.push(offlineUser);
+    saveOfflineUsers(users);
+    return createSendToken(offlineUser, 201, res, 'Registration successful!');
+  }
 
   // Check if email already in use
-  const existing = await User.findOne({ email }).select('+isActive');
+  const existing = await User.findOne({ email: normalizedEmail }).select('+isActive');
   if (existing) {
     return next(new AppError('An account with this email already exists.', 409));
   }
 
   // Create user — role is strictly derived from ADMIN_EMAIL, never from req.body
-  const role = resolveRoleForEmail(email);
-  const user = await User.create({ name, email, password, phone, role });
+  const user = await User.create({ name, email: normalizedEmail, password, phone, role });
 
   // Create empty Cart + Wishlist for the new user
   await Promise.all([
@@ -96,9 +138,24 @@ exports.register = catchAsync(async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+
+  if (mongoose.connection.readyState !== 1) {
+    const users = readOfflineUsers();
+    const offlineUser = users.find((u) => u.email.toLowerCase() === normalizedEmail);
+    if (!offlineUser || !(await bcrypt.compare(password, offlineUser.password))) {
+      return next(new AppError('Invalid email or password.', 401));
+    }
+    const expectedRole = resolveRoleForEmail(offlineUser.email);
+    if (offlineUser.role !== expectedRole) {
+      offlineUser.role = expectedRole;
+      saveOfflineUsers(users);
+    }
+    return createSendToken(offlineUser, 200, res, 'Logged in successfully.');
+  }
 
   // Fetch user WITH password (normally excluded by `select: false`)
-  const user = await User.findOne({ email }).select('+password +isActive');
+  const user = await User.findOne({ email: normalizedEmail }).select('+password +isActive');
 
   if (!user || !(await user.comparePassword(password))) {
     // Use a generic message to prevent email enumeration
@@ -136,8 +193,22 @@ exports.logout = catchAsync(async (req, res) => {
 // @access  Private
 // ─────────────────────────────────────────────────────────────────────────────
 exports.getProfile = catchAsync(async (req, res) => {
+  if (mongoose.connection.readyState !== 1) {
+    const users = readOfflineUsers();
+    const found = users.find(
+      (u) => String(u._id) === String(req.user._id) || u.email.toLowerCase() === String(req.user.email || '').toLowerCase()
+    );
+    const profile = found ? { ...found } : { ...req.user };
+    delete profile.password;
+    profile.role = resolveRoleForEmail(profile.email);
+    return sendResponse(res, 200, 'Profile fetched successfully.', { user: profile });
+  }
+
   // req.user is populated by protect middleware
   const user = await User.findById(req.user._id);
+  if (user) {
+    user.role = resolveRoleForEmail(user.email);
+  }
 
   sendResponse(res, 200, 'Profile fetched successfully.', { user });
 });

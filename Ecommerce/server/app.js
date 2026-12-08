@@ -137,9 +137,10 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' })); // parse URL-enc
 app.use(cookieParser());                             // parse Cookie header
 
 app.use('/api', (req, res, next) => {
-  // Allow products catalog (including admin CRUD fallback), health, and categories even if DB is reconnecting
+  // Allow products catalog (including admin CRUD fallback), auth endpoints (with offline JWT fallback), health, and categories
   if (
     req.path.startsWith('/products') ||
+    ['/auth/login', '/auth/register', '/auth/logout', '/auth/profile'].includes(req.path) ||
     (req.method === 'GET' && (req.path === '/health' || req.path === '/categories'))
   ) {
     return next();
