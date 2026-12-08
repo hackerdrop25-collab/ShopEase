@@ -21,12 +21,12 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const { catchAsync, AppError } = require('../middleware/errorHandler');
-const { createSendToken }      = require('../utils/jwtToken');
-const { sendEmail }            = require('../utils/sendEmail');
-const { sendResponse }         = require('../utils/sendResponse');
-const User                     = require('../models/User');
-const Cart                     = require('../models/Cart');
-const Wishlist                 = require('../models/Wishlist');
+const { createSendToken } = require('../utils/jwtToken');
+const { sendEmail } = require('../utils/sendEmail');
+const { sendResponse } = require('../utils/sendResponse');
+const User = require('../models/User');
+const Cart = require('../models/Cart');
+const Wishlist = require('../models/Wishlist');
 
 const ALL_USERS_PATH = path.join(__dirname, '../all_users.json');
 
@@ -106,7 +106,7 @@ exports.register = catchAsync(async (req, res, next) => {
 
   try {
     await sendEmail({
-      to:      user.email,
+      to: user.email,
       subject: 'ShopEase — Verify Your Email Address',
       html: `
         <h2>Welcome to ShopEase, ${user.name}! 🛒</h2>
@@ -179,7 +179,7 @@ exports.login = catchAsync(async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.logout = catchAsync(async (req, res) => {
   res.cookie('token', 'loggedout', {
-    expires:  new Date(Date.now() + 5 * 1000), // expire in 5 seconds
+    expires: new Date(Date.now() + 5 * 1000), // expire in 5 seconds
     httpOnly: true,
     sameSite: 'strict',
   });
@@ -239,7 +239,7 @@ exports.updateProfile = catchAsync(async (req, res, next) => {
   if (req.file) {
     updates.avatar = {
       public_id: req.file.public_id || '',
-      url:       req.file.secure_url || req.file.path,
+      url: req.file.secure_url || req.file.path,
     };
   }
 
@@ -309,7 +309,7 @@ exports.forgotPassword = catchAsync(async (req, res, next) => {
 
   try {
     await sendEmail({
-      to:      user.email,
+      to: user.email,
       subject: `ShopEase — Your Password Reset Code: ${rawCode}`,
       html: `
         <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e0e0e0;border-radius:12px;background:#ffffff;">
@@ -363,7 +363,7 @@ exports.resetPassword = catchAsync(async (req, res, next) => {
   const hashedToken = crypto.createHash('sha256').update(tokenOrCode).digest('hex');
 
   const query = {
-    resetPasswordToken:  hashedToken,
+    resetPasswordToken: hashedToken,
     resetPasswordExpire: { $gt: Date.now() }, // must not be expired
   };
   if (email) {
@@ -377,8 +377,8 @@ exports.resetPassword = catchAsync(async (req, res, next) => {
   }
 
   // Set new password + clear reset fields
-  user.password            = password;
-  user.resetPasswordToken  = undefined;
+  user.password = password;
+  user.resetPasswordToken = undefined;
   user.resetPasswordExpire = undefined;
   await user.save();
 
@@ -397,7 +397,7 @@ exports.verifyEmail = catchAsync(async (req, res, next) => {
   const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
   const user = await User.findOne({
-    verificationToken:       hashedToken,
+    verificationToken: hashedToken,
     verificationTokenExpire: { $gt: Date.now() },
   }).select('+verificationToken +verificationTokenExpire');
 
@@ -405,8 +405,8 @@ exports.verifyEmail = catchAsync(async (req, res, next) => {
     return next(new AppError('Email verification link is invalid or has expired.', 400));
   }
 
-  user.isVerified              = true;
-  user.verificationToken       = undefined;
+  user.isVerified = true;
+  user.verificationToken = undefined;
   user.verificationTokenExpire = undefined;
   await user.save({ validateBeforeSave: false });
 
@@ -433,7 +433,7 @@ exports.resendVerification = catchAsync(async (req, res, next) => {
 
   try {
     await sendEmail({
-      to:      user.email,
+      to: user.email,
       subject: 'ShopEase — Verify Your Email Address',
       html: `
         <h2>Email Verification</h2>
@@ -474,7 +474,7 @@ exports.deleteAccount = catchAsync(async (req, res, next) => {
 
   // Clear cookie
   res.cookie('token', 'loggedout', {
-    expires:  new Date(Date.now() + 5 * 1000),
+    expires: new Date(Date.now() + 5 * 1000),
     httpOnly: true,
     sameSite: 'strict',
   });
