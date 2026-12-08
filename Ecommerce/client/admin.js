@@ -196,7 +196,16 @@ async function fetchOrders() {
 }
 
 // ── NORMALIZATION HELPER ─────────────────────────────────────────────
-function getAdminFallbackImage(category) {
+function getAdminFallbackImage(category, productName = '') {
+  const name = (productName || '').toLowerCase();
+  if (name.includes('apple')) return 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500';
+  if (name.includes('mango')) return 'https://images.unsplash.com/photo-1553279768-865429fa0078?w=500';
+  if (name.includes('orange')) return 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?w=500';
+  if (name.includes('strawberry') || name.includes('berry')) return 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=500';
+  if (name.includes('grape')) return 'https://images.unsplash.com/photo-1537640538966-79f369143f8f?w=500';
+  if (name.includes('pomegranate')) return 'https://images.unsplash.com/photo-1615485925600-97237c4fc1ec?w=500';
+  if (name.includes('pear')) return 'https://images.unsplash.com/photo-1601876814226-443511d81ddc?w=500';
+  if (name.includes('watch')) return 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=500';
   const cat = (category || '').toLowerCase();
   if (cat.includes('sport') || cat.includes('fitness')) return 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=500';
   if (cat.includes('book')) return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500';
@@ -215,7 +224,7 @@ function normalizeAdminProduct(p) {
   const unitProfit = Math.max(0, price - costPrice);
   const margin = price > 0 ? Math.round((unitProfit / price) * 100) : 0;
 
-  const fallback = getAdminFallbackImage(p.category);
+  const fallback = getAdminFallbackImage(p.category, name);
   let imageUrl = fallback;
   if (p.images && p.images.length > 0) {
     imageUrl = typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].url || fallback);
@@ -474,7 +483,7 @@ function renderProductsTable(products) {
       <tr>
         <td>
           <div class="prod-thumb-cell">
-            <img class="prod-thumb" src="${p.imageUrl}" alt="${p.name}" onerror="this.src='${getAdminFallbackImage(p.category)}'" />
+            <img class="prod-thumb" referrerpolicy="no-referrer" src="${p.imageUrl}" alt="${p.name}" onerror="this.src='${getAdminFallbackImage(p.category, p.name)}'" />
             <div>
               <div class="prod-meta-name">${p.name}</div>
               <div class="prod-meta-brand">${p.brand}</div>
@@ -536,7 +545,7 @@ function renderStockTable(products) {
       <tr>
         <td>
           <div class="prod-thumb-cell">
-            <img class="prod-thumb" src="${p.imageUrl}" alt="${p.name}" onerror="this.src='${getAdminFallbackImage(p.category)}'" />
+            <img class="prod-thumb" referrerpolicy="no-referrer" src="${p.imageUrl}" alt="${p.name}" onerror="this.src='${getAdminFallbackImage(p.category, p.name)}'" />
             <div class="prod-meta-name">${p.name}</div>
           </div>
         </td>
@@ -720,9 +729,28 @@ function calculateModalProfit(prefix) {
   document.getElementById(`${prefix}TotalStockProfit`).textContent = `₹${totalStockProfit.toLocaleString('en-IN')}`;
 }
 
+function resolveAdminImageUrl(raw) {
+  let u = String(raw || '').trim();
+  if (!u) return '';
+  try {
+    if (u.includes('google.') && (u.includes('/imgres') || u.includes('/url'))) {
+      const parsed = new URL(u);
+      const extracted = parsed.searchParams.get('imgurl') || parsed.searchParams.get('url') || parsed.searchParams.get('q');
+      if (extracted && (extracted.startsWith('http://') || extracted.startsWith('https://') || extracted.startsWith('data:image/'))) {
+        u = extracted;
+      }
+    }
+  } catch {}
+  return u;
+}
+
 // ── ADD PRODUCT ──────────────────────────────────────────────────────
 function openAddProductModal() {
   document.getElementById('addProductForm').reset();
+  const prev = document.getElementById('addImagePreview');
+  if (prev) prev.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500';
+  const statusEl = document.getElementById('addImageStatus');
+  if (statusEl) statusEl.textContent = 'Tip: In Google Images, right-click image → "Copy image address"';
   calculateModalProfit('add');
   openModal('addProductModal');
 }
@@ -740,16 +768,17 @@ async function handleCreateProduct(e) {
   const stock = Number(document.getElementById('addStock').value) || 0;
   const comparePrice = Number(document.getElementById('addComparePrice').value) || Math.round(price * 1.25);
   const brand = document.getElementById('addBrand').value.trim() || 'ShopEase';
-  let imageUrl = document.getElementById('addImageUrl').value.trim();
+  let imageUrl = resolveAdminImageUrl(document.getElementById('addImageUrl').value);
   let description = document.getElementById('addDescription').value.trim();
 
   if (!description) {
     description = `${name} - Authentic ${brand} product in ${category} category with verified quality assurance.`;
   }
 
-  // If user entered a webpage link or non-image URL, use a clean product image fallback
-  if (!imageUrl || (!imageUrl.startsWith('http://') && !imageUrl.startsWith('https://')) || imageUrl.includes('.html') || (imageUrl.includes('/product/') && !imageUrl.includes('.jpg') && !imageUrl.includes('.png') && !imageUrl.includes('unsplash'))) {
-    imageUrl = getAdminFallbackImage(category);
+  // Only replace empty or clearly HTML webpage links (allow http/https images AND data:image/* uploads)
+  const isHttpOrData = imageUrl.startsWith('http://') || imageUrl.startsWith('https://') || imageUrl.startsWith('data:image/');
+  if (!imageUrl || !isHttpOrData || imageUrl.includes('.html') || (imageUrl.includes('/product/') && !imageUrl.match(/\.(jpg|jpeg|png|webp|gif|avif)/i))) {
+    imageUrl = getAdminFallbackImage(category, name);
   }
 
   try {
@@ -827,7 +856,11 @@ async function handleUpdateProduct(e) {
   const stock = Number(document.getElementById('editStock').value);
   const comparePrice = Number(document.getElementById('editComparePrice').value) || Math.round(price * 1.25);
   const brand = document.getElementById('editBrand').value.trim();
-  const imageUrl = document.getElementById('editImageUrl').value.trim();
+  let imageUrl = resolveAdminImageUrl(document.getElementById('editImageUrl').value);
+  const isHttpOrData = imageUrl.startsWith('http://') || imageUrl.startsWith('https://') || imageUrl.startsWith('data:image/');
+  if (!imageUrl || !isHttpOrData) {
+    imageUrl = getAdminFallbackImage(category, name);
+  }
   const description = document.getElementById('editDescription').value.trim();
 
   try {
@@ -973,18 +1006,71 @@ async function saveInlineStock(productId) {
 // ── PRESET IMAGE HELPERS ─────────────────────────────────────────────
 function setPresetImage(inputId, url) {
   document.getElementById(inputId).value = url;
-  previewImage(inputId, inputId === 'addImageUrl' ? 'addImagePreview' : 'editImagePreview');
+  const isAdd = inputId === 'addImageUrl';
+  previewImage(inputId, isAdd ? 'addImagePreview' : 'editImagePreview', isAdd ? 'addImageStatus' : 'editImageStatus');
 }
 
-function previewImage(inputId, previewId) {
-  const url = document.getElementById(inputId).value.trim();
+function previewImage(inputId, previewId, statusId) {
+  const input = document.getElementById(inputId);
+  const raw = input ? input.value.trim() : '';
+  const url = resolveAdminImageUrl(raw);
+  if (input && url && url !== raw) {
+    input.value = url;
+  }
   const preview = document.getElementById(previewId);
+  const statusEl = statusId ? document.getElementById(statusId) : null;
   if (preview && url) {
+    preview.onload = () => {
+      if (statusEl) {
+        statusEl.style.color = '#10b981';
+        statusEl.textContent = '✅ Image loaded cleanly';
+      }
+    };
     preview.onerror = () => {
-      preview.src = 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500';
+      const cat = document.getElementById(inputId === 'addImageUrl' ? 'addCategory' : 'editCategory')?.value || '';
+      const name = document.getElementById(inputId === 'addImageUrl' ? 'addName' : 'editName')?.value || '';
+      preview.src = getAdminFallbackImage(cat, name);
+      if (statusEl) {
+        statusEl.style.color = '#f59e0b';
+        statusEl.textContent = '⚠️ Link could not load as image — right-click in Google Images → "Copy image address", or Upload File.';
+      }
     };
     preview.src = url;
   }
+}
+
+function handleImageFileSelect(fileInput, urlInputId, previewId, statusId) {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  const statusEl = statusId ? document.getElementById(statusId) : null;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 800;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const urlInput = document.getElementById(urlInputId);
+      const preview = document.getElementById(previewId);
+      if (urlInput) urlInput.value = dataUrl;
+      if (preview) preview.src = dataUrl;
+      if (statusEl) {
+        statusEl.style.color = '#10b981';
+        statusEl.textContent = `✅ Uploaded "${file.name}" (${Math.round(dataUrl.length / 1024)} KB)`;
+      }
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
 }
 
 // ── MODAL UTILITIES ──────────────────────────────────────────────────

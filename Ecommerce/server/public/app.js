@@ -30,7 +30,7 @@ let countdownTarget = null;
 function getAuthHeaders() {
   const token = localStorage.getItem('shopease_token');
   return token ? { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
-               : { 'Content-Type': 'application/json' };
+    : { 'Content-Type': 'application/json' };
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -38,7 +38,16 @@ function getAuthHeaders() {
    ═══════════════════════════════════════════════════════════════ */
 const mockProducts = [];
 
-function getProductFallbackImage(category) {
+function getProductFallbackImage(category, productName = '') {
+  const name = (productName || '').toLowerCase();
+  if (name.includes('apple')) return 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?w=500';
+  if (name.includes('mango')) return 'https://images.unsplash.com/photo-1553279768-865429fa0078?w=500';
+  if (name.includes('orange')) return 'https://images.unsplash.com/photo-1611080626919-7cf5a9dbab5b?w=500';
+  if (name.includes('strawberry') || name.includes('berry')) return 'https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=500';
+  if (name.includes('grape')) return 'https://images.unsplash.com/photo-1537640538966-79f369143f8f?w=500';
+  if (name.includes('pomegranate')) return 'https://images.unsplash.com/photo-1615485925600-97237c4fc1ec?w=500';
+  if (name.includes('pear')) return 'https://images.unsplash.com/photo-1601876814226-443511d81ddc?w=500';
+  if (name.includes('watch')) return 'https://images.unsplash.com/photo-1524805444758-089113d48a6d?w=500';
   const cat = (category || '').toLowerCase();
   if (cat.includes('sport') || cat.includes('fitness')) {
     return 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=500';
@@ -69,7 +78,7 @@ function normalizeProduct(p) {
   const ratings = Number(p.ratings || p.rating || 4.7);
   const numOfReviews = Number(p.numOfReviews || p.numReviews || 120);
 
-  const fallback = getProductFallbackImage(p.category);
+  const fallback = getProductFallbackImage(p.category, name);
   let imageUrl = fallback;
   if (p.images && p.images.length > 0) {
     imageUrl = typeof p.images[0] === 'string' ? p.images[0] : (p.images[0].url || fallback);
@@ -98,10 +107,10 @@ function normalizeProduct(p) {
     imageUrl,
     images: Array.isArray(p.images) && p.images.length > 0
       ? p.images.map(img => {
-          const u = typeof img === 'string' ? img : (img.url || '');
-          const cleanU = u.includes('photo-1606041008023-472dfb5e530f') ? 'https://images.unsplash.com/photo-1462465024002-a13e2d586449?w=500' : u;
-          return typeof img === 'string' ? { url: cleanU } : { ...img, url: cleanU };
-        })
+        const u = typeof img === 'string' ? img : (img.url || '');
+        const cleanU = u.includes('photo-1606041008023-472dfb5e530f') ? 'https://images.unsplash.com/photo-1462465024002-a13e2d586449?w=500' : u;
+        return typeof img === 'string' ? { url: cleanU } : { ...img, url: cleanU };
+      })
       : [{ url: imageUrl }],
     stock: (p.stock !== undefined && p.stock !== null && !isNaN(p.stock) && Number(p.stock) > 0) ? Number(p.stock) : 35,
     category: p.category || 'General',
@@ -391,7 +400,7 @@ function displayProducts(products) {
     card.className = 'product-card';
     card.style.animationDelay = `${index * 0.04}s`;
 
-    const fb = getProductFallbackImage(product.category);
+    const fb = getProductFallbackImage(product.category, product.name);
     const imageUrl = product.images?.[0]?.url || product.imageUrl || fb;
     const inStock = product.stock > 0;
     const inWish = wishlist.some(w => w._id === product._id);
@@ -399,7 +408,7 @@ function displayProducts(products) {
 
     card.innerHTML = `
       <div class="pc-img-wrap">
-        <img src="${imageUrl}" alt="${product.name}" loading="lazy"
+        <img src="${imageUrl}" alt="${product.name}" loading="lazy" referrerpolicy="no-referrer"
              onerror="this.src='${fb}'" />
         ${hasDisc ? `<span class="pc-badge">${product.discount}% OFF</span>` : (inStock ? `<span class="pc-badge" style="background:linear-gradient(135deg,var(--accent-emerald),var(--primary));">In Stock</span>` : '')}
         <button class="pc-wishlist ${inWish ? 'active' : ''}"
@@ -447,7 +456,7 @@ function displayProducts(products) {
 function showProductDetails(product) {
   const modal = document.getElementById('productModal');
   const body = document.getElementById('modalBody');
-  const fb = getProductFallbackImage(product.category);
+  const fb = getProductFallbackImage(product.category, product.name);
   const imageUrl = product.images?.[0]?.url || product.imageUrl || fb;
   const inStock = product.stock > 0;
   const hasDisc = product.discount && product.originalPrice;
@@ -456,7 +465,7 @@ function showProductDetails(product) {
   body.innerHTML = `
     <div class="pd-wrap">
       <div class="pd-img-col">
-        <img src="${imageUrl}" alt="${product.name}"
+        <img src="${imageUrl}" alt="${product.name}" referrerpolicy="no-referrer"
              onerror="this.src='${fb}'" />
       </div>
       <div class="pd-info-col">
@@ -683,10 +692,13 @@ function applyFilters() {
   const onlyStock = inStockEl ? inStockEl.checked : false;
 
   let filtered = [...allProducts];
-  const organicCats = ['Fresh Fruits', 'Fresh Vegetables', 'Organic Staples', 'Seeds & Saplings', 'Farming Tools'];
+  const isOrganicCategoryMatch = (pCat) => {
+    const c = (pCat || '').toLowerCase();
+    return c.includes('fruit') || c.includes('veg') || c.includes('organic') || c.includes('seed') || c.includes('farm') || c.includes('staple');
+  };
 
   if (category) {
-    filtered = filtered.filter(p => p.category === category || (category === 'Fresh Fruits' && organicCats.includes(p.category)));
+    filtered = filtered.filter(p => p.category === category || (category === 'Fresh Fruits' && isOrganicCategoryMatch(p.category)));
   }
   if (priceRange) {
     const [min, max] = priceRange.split('-').map(n => n === '' ? Infinity : parseInt(n));
@@ -742,9 +754,12 @@ function filterByCategory(cat) {
 
   // Filter products directly
   let filtered = [...allProducts];
-  const organicCats = ['Fresh Fruits', 'Fresh Vegetables', 'Organic Staples', 'Seeds & Saplings', 'Farming Tools'];
+  const isOrganicCategoryMatch = (pCat) => {
+    const c = (pCat || '').toLowerCase();
+    return c.includes('fruit') || c.includes('veg') || c.includes('organic') || c.includes('seed') || c.includes('farm') || c.includes('staple');
+  };
   if (cat) {
-    filtered = filtered.filter(p => p.category === cat || (cat === 'Fresh Fruits' && organicCats.includes(p.category)));
+    filtered = filtered.filter(p => p.category === cat || (cat === 'Fresh Fruits' && isOrganicCategoryMatch(p.category)));
   }
   sortProducts(filtered);
   document.getElementById('productCount').textContent = `${filtered.length} Products Found in ${cat || 'All Categories'}`;
@@ -955,7 +970,7 @@ function showAuthModal(type) {
 async function handleLogin(e) {
   e.preventDefault();
 
-  const email    = document.getElementById('loginEmail').value.trim();
+  const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
   const loginBtn = e.target.querySelector('button[type="submit"]');
 
@@ -1030,10 +1045,10 @@ async function handleLogin(e) {
 async function handleRegister(e) {
   e.preventDefault();
 
-  const name     = document.getElementById('regName').value.trim();
-  const email    = document.getElementById('regEmail').value.trim();
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
   const password = document.getElementById('regPassword').value;
-  const phone    = document.getElementById('regPhone')?.value.trim() || '';
+  const phone = document.getElementById('regPhone')?.value.trim() || '';
 
   const validation = validateRegistration(name, email, password, phone);
   if (!validation.valid) { showNotification(validation.message, 'error'); return; }
@@ -1549,7 +1564,7 @@ function placeOrder() {
   };
   const missingField = Object.entries(shippingAddress).find(([field, value]) => field !== 'country' && !value);
   if (missingField) {
-    showNotification(`Please fill in: ${missingField[0].replace(/([A-Z])/g,' $1').trim()}`, 'error');
+    showNotification(`Please fill in: ${missingField[0].replace(/([A-Z])/g, ' $1').trim()}`, 'error');
     const fieldIds = { fullName: 'checkoutName', phone: 'checkoutPhone', address: 'checkoutAddress', city: 'checkoutCity', state: 'checkoutState', pincode: 'checkoutPincode' };
     // Highlight all empty fields with red border
     Object.entries(shippingAddress).forEach(([field, val]) => {
@@ -1818,8 +1833,8 @@ function renderOrdersList(filter = 'all') {
   container.innerHTML = orders.map((order, idx) => {
     const status = order.status || 'Confirmed';
     const statusClass = status.toLowerCase().includes('transit') || status.toLowerCase().includes('shipped') ? 'transit' :
-                        status.toLowerCase().includes('delivered') ? 'delivered' :
-                        status.toLowerCase().includes('cancelled') ? 'cancelled' : 'confirmed';
+      status.toLowerCase().includes('delivered') ? 'delivered' :
+        status.toLowerCase().includes('cancelled') ? 'cancelled' : 'confirmed';
 
     const orderDate = new Date(order.placedAt || Date.now()).toLocaleDateString('en-IN', {
       day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'

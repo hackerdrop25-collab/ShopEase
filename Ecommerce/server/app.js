@@ -132,8 +132,8 @@ if (process.env.NODE_ENV === 'development') {
 }
 
 // ── 5. Body Parsers ──────────────────────────────────────────────────────────
-app.use(express.json({ limit: '10kb' }));           // parse JSON bodies (max 10kb)
-app.use(express.urlencoded({ extended: true, limit: '10kb' })); // parse URL-encoded bodies
+app.use(express.json({ limit: '5mb' }));           // parse JSON bodies (supports uploaded base64 product images)
+app.use(express.urlencoded({ extended: true, limit: '5mb' })); // parse URL-encoded bodies
 app.use(cookieParser());                             // parse Cookie header
 
 app.use('/api', (req, res, next) => {

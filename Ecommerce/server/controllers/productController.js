@@ -12,6 +12,22 @@ const ApiFeatures = require('../utils/apiFeatures');
 
 const ALL_PRODUCTS_PATH = path.join(__dirname, '../all_products.json');
 const PUBLIC_PRODUCTS_PATH = path.join(__dirname, '../public/products.json');
+const CLIENT_PRODUCTS_PATH = path.join(__dirname, '../../client/products.json');
+
+function resolveImageUrl(rawUrl) {
+  let u = String(rawUrl || '').trim();
+  if (!u) return u;
+  try {
+    if (u.includes('google.') && (u.includes('/imgres') || u.includes('/url'))) {
+      const parsed = new URL(u);
+      const extracted = parsed.searchParams.get('imgurl') || parsed.searchParams.get('url') || parsed.searchParams.get('q');
+      if (extracted && (extracted.startsWith('http://') || extracted.startsWith('https://') || extracted.startsWith('data:image/'))) {
+        u = extracted;
+      }
+    }
+  } catch {}
+  return u;
+}
 
 function readStaticCatalog() {
   return JSON.parse(fs.readFileSync(ALL_PRODUCTS_PATH, 'utf8'));
@@ -22,6 +38,9 @@ function saveStaticCatalog(products) {
   fs.writeFileSync(ALL_PRODUCTS_PATH, json);
   if (fs.existsSync(path.dirname(PUBLIC_PRODUCTS_PATH))) {
     fs.writeFileSync(PUBLIC_PRODUCTS_PATH, json);
+  }
+  if (fs.existsSync(path.dirname(CLIENT_PRODUCTS_PATH))) {
+    fs.writeFileSync(CLIENT_PRODUCTS_PATH, json);
   }
 }
 
@@ -174,14 +193,14 @@ exports.createProduct = async (req, res, next) => {
 
     // Format images if URL string provided
     if (payload.imageUrl || typeof payload.image === 'string') {
-      const url = payload.imageUrl || payload.image;
+      const url = resolveImageUrl(payload.imageUrl || payload.image);
       payload.images = [{ public_id: `prod_${Date.now()}`, url, altText: payload.name || '' }];
     } else if (Array.isArray(payload.images)) {
       payload.images = payload.images.map((img, idx) => {
         if (typeof img === 'string') {
-          return { public_id: `prod_${Date.now()}_${idx}`, url: img, altText: payload.name || '' };
+          return { public_id: `prod_${Date.now()}_${idx}`, url: resolveImageUrl(img), altText: payload.name || '' };
         }
-        return img;
+        return { ...img, url: resolveImageUrl(img.url) };
       });
     } else if (!payload.images || payload.images.length === 0) {
       payload.images = [{
@@ -242,14 +261,14 @@ exports.updateProduct = async (req, res, next) => {
 
     // Format images if imageUrl passed
     if (payload.imageUrl || typeof payload.image === 'string') {
-      const url = payload.imageUrl || payload.image;
+      const url = resolveImageUrl(payload.imageUrl || payload.image);
       payload.images = [{ public_id: `prod_${Date.now()}`, url, altText: payload.name || '' }];
     } else if (Array.isArray(payload.images)) {
       payload.images = payload.images.map((img, idx) => {
         if (typeof img === 'string') {
-          return { public_id: `prod_${Date.now()}_${idx}`, url: img, altText: payload.name || '' };
+          return { public_id: `prod_${Date.now()}_${idx}`, url: resolveImageUrl(img), altText: payload.name || '' };
         }
-        return img;
+        return { ...img, url: resolveImageUrl(img.url) };
       });
     }
 
